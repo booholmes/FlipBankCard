@@ -1,0 +1,33 @@
+{
+  "name": "flipbankcard",
+  "version": "1.0.0",
+  "description": "An accessible flip-to-reveal bank card component for React Native, built for a Stripe payment flow.",
+  "main": "index.js",
+  "license": "MIT",
+  "private": true,
+  "keywords": [
+    "react-native",
+    "credit-card",
+    "stripe",
+    "animation",
+    "accessibility"
+  ],
+  "scripts": {
+    "start": "expo start",
+    "ios": "expo start --ios",
+    "android": "expo start --android",
+    "web": "expo start --web"
+  },
+  "dependencies": {
+    "@expo/metro-runtime": "~57.0.9",
+    "expo": "~57.0.12",
+    "expo-blur": "~57.0.2",
+    "expo-status-bar": "~57.0.1",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "react-native": "0.86.2",
+    "react-native-safe-area-context": "~5.7.0",
+    "react-native-svg": "15.15.4",
+    "react-native-web": "^0.21.2"
+  }
+}
