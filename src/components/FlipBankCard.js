@@ -1,6 +1,7 @@
 import React, {
   useRef,
   useState,
+  useLayoutEffect,
   forwardRef,
   useImperativeHandle,
   useCallback,
@@ -10,6 +11,7 @@ import {
   View,
   Text,
   Image,
+  Platform,
   StyleSheet,
   TouchableWithoutFeedback,
 } from 'react-native';
@@ -24,16 +26,24 @@ const NAME_CONTAINER_HEIGHT = NAME_LINE_HEIGHT * NAME_MAX_LINES;
 
 const MAX_FONT_SCALE = 1;
 
-const SplitText = ({ value, style, ...rest }) => {
+const NUMBER_FONT_SIZE = Sizes.s23.fontSize;
+const NUMBER_LETTER_SPACING = 1;
+const NUMBER_MIN_SCALE = 0.6;
+
+const PERSPECTIVE = 1000;
+
+const SplitText = forwardRef(({ value, style, ...rest }, ref) => {
   const { filled, remaining } = asSegments(value);
 
   return (
-    <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={style} {...rest}>
+    <Text ref={ref} maxFontSizeMultiplier={MAX_FONT_SCALE} style={style} {...rest}>
       {filled}
       {remaining ? <Text style={styles.ghost}>{remaining}</Text> : null}
     </Text>
   );
-};
+});
+
+SplitText.displayName = 'SplitText';
 
 const CardholderName = ({ value, align = 'flex-end' }) => (
   <View style={[styles.nameBox, { justifyContent: align }]}>
@@ -45,6 +55,76 @@ const CardholderName = ({ value, align = 'flex-end' }) => (
     />
   </View>
 );
+
+const AutoFitNumber = ({ value, style }) => {
+  const textRef = useRef(null);
+  const scaleRef = useRef(1);
+  const [scale, setScale] = useState(1);
+  const [containerWidth, setContainerWidth] = useState(0);
+
+  const { filled, remaining } = asSegments(value);
+  const length = (filled + remaining).length;
+
+  useLayoutEffect(() => {
+    if (Platform.OS !== 'web') {
+      return;
+    }
+
+    const textNode = textRef.current;
+    if (!textNode || !containerWidth) {
+      return;
+    }
+
+    const naturalWidth = textNode.scrollWidth / scaleRef.current;
+    if (!naturalWidth) {
+      return;
+    }
+
+    const next =
+      naturalWidth > containerWidth
+        ? Math.max(containerWidth / naturalWidth, NUMBER_MIN_SCALE)
+        : 1;
+
+    if (Math.abs(next - scaleRef.current) < 0.005) {
+      return;
+    }
+
+    scaleRef.current = next;
+    setScale(next);
+  }, [length, containerWidth]);
+
+  if (Platform.OS !== 'web') {
+    return (
+      <SplitText
+        value={value}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.75}
+        style={style}
+      />
+    );
+  }
+
+  return (
+    <View
+      style={styles.numberMeasureBox}
+      onLayout={(event) => setContainerWidth(event.nativeEvent.layout.width)}>
+      <SplitText
+        ref={textRef}
+        value={value}
+        numberOfLines={1}
+        style={[
+          style,
+          styles.numberFitText,
+          {
+            fontSize: NUMBER_FONT_SIZE * scale,
+            letterSpacing: NUMBER_LETTER_SPACING * scale,
+          },
+        ]}
+      />
+    </View>
+  );
+};
 
 const FlipBankCard = forwardRef(
   (
@@ -132,7 +212,11 @@ const FlipBankCard = forwardRef(
         <View style={styles.cardContainer}>
           {/* Front */}
           <Animated.View
-            style={[styles.card, styles.cardAbsolute, { transform: [{ rotateY }] }]}
+            style={[
+              styles.card,
+              styles.cardAbsolute,
+              { transform: [{ perspective: PERSPECTIVE }, { rotateY }] },
+            ]}
             accessibilityElementsHidden={frontHidden}
             importantForAccessibility={frontHidden ? 'no-hide-descendants' : 'auto'}>
             <BackdropComponent style={styles.face} {...backdropProps}>
@@ -148,13 +232,7 @@ const FlipBankCard = forwardRef(
               </View>
 
               <View style={styles.faceBody}>
-                <SplitText
-                  value={cardNumber}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.75}
-                  style={styles.numberText}
-                />
+                <AutoFitNumber value={cardNumber} style={styles.numberText} />
                 <View style={styles.detailRow}>
                   <CardholderName value={cardHolderName} align="center" />
                   <SplitText value={cardExpiry} style={styles.rowValueText} />
@@ -165,7 +243,16 @@ const FlipBankCard = forwardRef(
 
           {/* Back */}
           <Animated.View
-            style={[styles.card, { transform: [{ rotateY: rotateYBack }] }]}
+            style={[
+              styles.card,
+              styles.cardAbsolute,
+              {
+                transform: [
+                  { perspective: PERSPECTIVE },
+                  { rotateY: rotateYBack },
+                ],
+              },
+            ]}
             accessibilityElementsHidden={backHidden}
             importantForAccessibility={backHidden ? 'no-hide-descendants' : 'auto'}>
             <BackdropComponent style={styles.face} {...backdropProps}>
@@ -194,6 +281,12 @@ const styles = StyleSheet.create({
     marginTop: 5,
     alignSelf: 'center',
     backfaceVisibility: 'hidden',
+    ...Platform.select({
+      // Safari only dropped the prefix in 15.4, and this is the property the
+      // whole flip depends on, so it is worth declaring both ways.
+      web: { WebkitBackfaceVisibility: 'hidden' },
+      default: {},
+    }),
     shadowColor: '#000',
     shadowOpacity: 0.45,
     shadowRadius: 18,
@@ -236,11 +329,20 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     marginHorizontal: 5,
   },
+  numberMeasureBox: {
+    overflow: 'hidden',
+    width: '100%',
+  },
+  // Shrink-wraps to the text rather than stretching to the box, so the node's
+  // own width is the width of the number itself — the thing being measured.
+  numberFitText: {
+    alignSelf: 'flex-start',
+  },
   numberText: {
     fontFamily: Fonts.regular,
-    ...Sizes.s23,
+    fontSize: NUMBER_FONT_SIZE,
     color: Colors.text1,
-    letterSpacing: 1,
+    letterSpacing: NUMBER_LETTER_SPACING,
     marginBottom: 1,
     fontVariant: ['tabular-nums'],
   },

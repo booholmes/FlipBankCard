@@ -15,9 +15,9 @@ npm start
 
 Press `i` for the iOS simulator, `a` for an Android emulator, or scan the QR code with [Expo Go](https://expo.dev/go) on a real device. No keys, no server, no Stripe account.
 
-The [live demo](https://flip-bank-card.vercel.app) is the same code built for web through React Native Web, framed to phone size so it reads the way it was designed to. Two things behave differently there: `adjustsFontSizeToFit` has no web implementation, so the card number can't shrink itself, and `useNativeDriver` falls back to the JS driver — the flip still animates, just not off the main thread.
+The [live demo](https://flip-bank-card.vercel.app) is the same code built for web through React Native Web, framed to phone size so it reads the way it was designed to. Two things are handled differently there. `adjustsFontSizeToFit` has no web implementation, so rather than shrinking itself the number is measured and scaled to fit — `AutoFitNumber` in `FlipBankCard.js`, which is also where the reasoning about *when* to re-measure lives. And `useNativeDriver` falls back to the JS driver, so the flip still animates, just not off the main thread.
 
-Expo is only the demo harness. `FlipBankCard.js` imports nothing outside this repo — no Expo, no native modules — so it drops into a bare React Native project unchanged, which is where it came from. The demo screen uses `expo-blur` and `react-native-svg` for the backdrop; the card itself needs neither. See *Glass* below.
+Expo is only the demo harness. `FlipBankCard.js` imports nothing outside this repo — no Expo, no native modules — so it drops into a bare React Native project unchanged, which is where it came from. The demo screen uses `react-native-svg` for the backdrop. The card itself doesn't need it. See *Glass* below.
 
 ## What it does
 
@@ -61,7 +61,7 @@ The frosted look is a translucent fill, a hairline border and a shadow — all p
 
 ```jsx
 <FlipBankCard
-  BackdropComponent={BlurView}                        // from expo-blur
+  BackdropComponent=
   backdropProps={{ intensity: 24, tint: 'dark' }}
 />
 ```

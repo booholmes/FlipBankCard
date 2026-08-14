@@ -10,7 +10,6 @@ import {
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BlurView } from 'expo-blur';
 
 import FlipBankCard from '../components/FlipBankCard';
 import GlassOrb from '../components/GlassOrb';
@@ -140,12 +139,6 @@ export default function DemoScreen() {
           showsVerticalScrollIndicator={false}>
           <FlipBankCard
             ref={cardRef}
-            BackdropComponent={BlurView}
-            backdropProps={{
-              intensity: 24,
-              tint: 'dark',
-              blurMethod: 'dimezisBlurView',
-            }}
             cardNumber={splitNumber(numberDigits, isAmex)}
             cardHolderName={
               name ? { filled: name } : { remaining: PLACEHOLDERS.name }
